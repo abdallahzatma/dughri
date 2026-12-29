@@ -11,6 +11,9 @@ class Store extends ChangeNotifier {
     _load();
   }
   static const _key = 'dughri.v1';
+
+  /// Raise this whenever [defaultCodes] changes, so old installs pick the change up.
+  static const _codesRev = 2;
   final SharedPreferences _prefs;
 
   String wallet = 'bop';
@@ -33,7 +36,12 @@ class Store extends ChangeNotifier {
       myNumber = j['myNumber'] ?? '';
       for (final w in walletIds) {
         sims[w] = j['sims']?[w] ?? 0;
-        if (j['codes']?[w] != null) codes[w] = CodeConfig.fromJson(j['codes'][w]);
+        if (j['codes']?[w] != null) {
+          final saved = CodeConfig.fromJson(j['codes'][w]);
+          // Codes the app itself supplied follow its newer defaults; codes the user typed stay.
+          final supplied = saved.source == CodeSource.news || saved.source == CodeSource.official;
+          if (j['codesRev'] == _codesRev || !supplied) codes[w] = saved;
+        }
       }
       people.addAll((j['people'] as List? ?? []).map((e) => Person.fromJson(e)));
       txs.addAll((j['txs'] as List? ?? []).map((e) => Tx.fromJson(e)));
@@ -54,6 +62,7 @@ class Store extends ChangeNotifier {
         'lock': lock,
         'myNumber': myNumber,
         'sims': sims,
+        'codesRev': _codesRev,
         'codes': {for (final e in codes.entries) e.key: e.value.toJson()},
         'people': [for (final p in people) p.toJson()],
         'txs': [for (final t in txs) t.toJson()],

@@ -8,7 +8,8 @@ Arabic, right to left, light and dark. No account, no internet permission, never
 | Wallet | Code | Source | Status |
 |---|---|---|---|
 | Bank of Palestine | `*267#` | bankofpalestine.com, retail > electronic services > digital banking > USSD | official |
-| Jawwal Pay | `*268#` | felesteen.news, 30 Aug 2026 (says: from an Ooredoo SIM) | unconfirmed, asks before first use |
+| Jawwal Pay | `*110#` | jawwalpay.ps/item-1742116514 (text supplied by the project owner, 29 Dec 2026) | official, Jawwal SIMs only |
+| Jawwal Pay, Ooredoo SIM | `*268#` | felesteen.news, 30 Aug 2026 | unconfirmed, not a default; stays marked if typed in Settings |
 | PalPay | none | no published code found | user enters it in Settings |
 
 A code may hold `{number}` and `{amount}` if a direct format is confirmed.

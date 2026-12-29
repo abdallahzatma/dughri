@@ -33,13 +33,26 @@ class CodeConfig {
 }
 
 const defaultCodes = {
-  // Reported by felesteen.news (30 Aug 2026) for Ooredoo SIMs. Not confirmed on an official page.
-  'jawwal': CodeConfig('*268#', CodeSource.news, false),
+  // jawwalpay.ps/item-1742116514 (short number service). Jawwal SIMs only.
+  'jawwal': CodeConfig('*110#', CodeSource.official, true),
   // No published code found.
   'palpay': CodeConfig('', CodeSource.none, false),
   // bankofpalestine.com, retail > electronic services > USSD.
   'bop': CodeConfig('*267#', CodeSource.official, true),
 };
+
+/// Reported by felesteen.news (30 Aug 2026) for Ooredoo SIMs. Not confirmed on an official page,
+/// so it stays marked even when the user types it in.
+const jawwalPayOoredoo = CodeConfig('*268#', CodeSource.news, false);
+
+/// Official "transfer to a friend" steps from the Jawwal Pay short number page.
+const jawwalSteps = [
+  'أول مرة بس: أدخل رمز التحقق اللي بيوصلك (صالح ٢٠ دقيقة) ورمزك السري لتفعيل الخدمة',
+  'اختر التحويل لصديق',
+  'أدخل رقم محفظة الصديق',
+  'أدخل المبلغ',
+  'أدخل رمزك السري بشاشة الشبكة، والحوالة بتتنفذ مباشرة',
+];
 
 /// Official iBURAQ steps from the Bank of Palestine USSD page.
 const bopSteps = [

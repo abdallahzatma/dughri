@@ -451,6 +451,19 @@ class _Review extends StatelessWidget {
                 ListTile(dense: true, leading: Text('${i + 1}'), title: Text(bopSteps[i])),
             ],
           ),
+        if (wallet == 'jawwal' && config.source == CodeSource.official) ...[
+          const Padding(
+            padding: EdgeInsets.only(top: 10),
+            child: Text('هالخدمة لشرائح جوال بس.', style: TextStyle(fontSize: 13)),
+          ),
+          ExpansionTile(
+            title: const Text('خطوات التحويل على الشاشة', style: TextStyle(fontSize: 14)),
+            children: [
+              for (var i = 0; i < jawwalSteps.length; i++)
+                ListTile(dense: true, leading: Text('${i + 1}'), title: Text(jawwalSteps[i])),
+            ],
+          ),
+        ],
         const Padding(
           padding: EdgeInsets.only(top: 10),
           child: Text(
