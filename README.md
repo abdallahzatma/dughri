@@ -19,9 +19,11 @@ A code may hold `{number}` and `{amount}` if a direct format is confirmed.
     flutter test
     flutter build apk --release
 
-Building needs the Android SDK. The release build is signed with the debug key, for testing only.
+Building needs the Android SDK. `.github/workflows/apk.yml` builds the APKs on GitHub and checks that
+the app has no internet permission. The release build is signed with the debug key of the machine that
+builds it, so installing a newer build means removing the old one first. For testing only.
 
 ## Not yet verified
 
-The Kotlin bridge (dialing, SIM choice, reminder notification) has not been compiled or run on a device.
+Dialing, SIM choice and the reminder notification compile, but have not been run on a phone.
 Font: Alexandria, SIL Open Font License (assets/fonts/OFL.txt).
