@@ -58,6 +58,8 @@ class _CodeFormState extends State<_CodeForm> {
         ? const CodeConfig('', CodeSource.none, false)
         : v == d.code
         ? d
+        : widget.wallet == 'jawwal' && v == jawwalPayOoredoo.code
+        ? jawwalPayOoredoo
         : CodeConfig(v, CodeSource.user, true);
     widget.store.commit();
     Navigator.pop(context);
@@ -80,6 +82,14 @@ class _CodeFormState extends State<_CodeForm> {
         'إذا في صيغة مباشرة بتعرفها، حط {number} مكان الرقم و {amount} مكان المبلغ. لا تحط رمزك السري أبدًا.',
         style: TextStyle(fontSize: 13),
       ),
+      if (widget.wallet == 'jawwal')
+        const Padding(
+          padding: EdgeInsets.only(top: 8),
+          child: Text(
+            'الكود الرسمي \u2066*110#\u2069 لشرائح جوال. لأوريدو انذكر \u2066*268#\u2069 بخبر صحفي، وهو غير مؤكد.',
+            style: TextStyle(fontSize: 13),
+          ),
+        ),
       if (_error != null)
         Padding(
           padding: const EdgeInsets.only(top: 8),

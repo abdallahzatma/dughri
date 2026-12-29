@@ -74,4 +74,37 @@ void main() {
     expect(again.txs.single.amount, 5);
     expect(again.codes['bop']!.code, '*267#');
   });
+
+  test('an old install gets the official Jawwal Pay code, and typed codes stay', () async {
+    SharedPreferences.setMockInitialValues({
+      'dughri.v1':
+          '{"codes":{"jawwal":{"code":"*268#","source":"news","confirmed":true},'
+          '"palpay":{"code":"*123#","source":"user","confirmed":true}}}',
+    });
+    final store = Store(await SharedPreferences.getInstance());
+    expect(store.codes['jawwal']!.code, '*110#');
+    expect(store.codes['jawwal']!.source, CodeSource.official);
+    expect(store.codes['palpay']!.code, '*123#');
+
+    // Chosen after the update, so it is kept, still marked as unconfirmed.
+    store.codes['jawwal'] = jawwalPayOoredoo;
+    store.commit();
+    final again = Store(await SharedPreferences.getInstance());
+    expect(again.codes['jawwal']!.code, '*268#');
+    expect(again.codes['jawwal']!.source, CodeSource.news);
+  });
+
+  testWidgets('the Jawwal Pay review shows its official code and SIM limit', (tester) async {
+    final store = await open(tester);
+    store.wallet = 'jawwal';
+    store.commit();
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), '0590000001');
+    await tester.enterText(find.byType(TextField).at(1), '50');
+    await tester.tap(find.text('حوّل دغري'));
+    await tester.pumpAndSettle();
+    expect(find.text('*110#'), findsOneWidget);
+    expect(find.text('هالخدمة لشرائح جوال بس.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }
