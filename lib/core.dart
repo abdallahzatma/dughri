@@ -90,6 +90,27 @@ String cleanNumber(String raw) =>
 
 bool isMobile(String n) => RegExp(r'^05[69]\d{7}$').hasMatch(n);
 
+/// A name and number read from the phone. Stored only if the user saves it or transfers to it.
+typedef Contact = ({String name, String number});
+
+/// Keeps Palestinian mobile numbers only, each number once, in the phone's own order.
+List<Contact> mobileContacts(Iterable<Contact> raw) {
+  final seen = <String>{};
+  return [
+    for (final c in raw)
+      if (cleanNumber(c.number) case final n when isMobile(n) && seen.add(n))
+        (name: c.name.trim().isEmpty ? spacedNumber(n) : c.name.trim(), number: n),
+  ];
+}
+
+/// Makes search forgiving: احمد finds أحمد, and case does not matter.
+String foldName(String s) => s
+    .toLowerCase()
+    .replaceAll(RegExp('[\u064B-\u0652\u0640]'), '')
+    .replaceAll(RegExp('[أإآ]'), 'ا')
+    .replaceAll('ى', 'ي')
+    .replaceAll('ة', 'ه');
+
 String spacedNumber(String n) => n.length == 10 ? '${n.substring(0, 3)} ${n.substring(3, 6)} ${n.substring(6)}' : n;
 
 double? parseAmount(String raw) {
