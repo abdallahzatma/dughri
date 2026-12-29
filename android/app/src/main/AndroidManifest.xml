@@ -5,10 +5,10 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
     <uses-permission android:name="android.permission.CAMERA"/>
-    <!-- The app works offline: strip network access that libraries would add.
+    <!-- The app works offline: strip the internet access that libraries would add.
+         Reading the connection state stays, because the barcode library checks it.
          (debug and profile manifests add it back for development only) -->
     <uses-permission android:name="android.permission.INTERNET" tools:node="remove"/>
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove"/>
     <uses-feature android:name="android.hardware.telephony" android:required="false"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
 
