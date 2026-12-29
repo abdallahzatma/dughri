@@ -132,7 +132,7 @@ class _SendScreenState extends State<SendScreen> with SingleTickerProviderStateM
               SegmentedButton<String>(
                 showSelectedIcon: false,
                 segments: [
-                  for (final w in walletIds) ButtonSegment(value: w, label: Text(walletNames[w]!, maxLines: 1)),
+                  for (final w in walletIds) ButtonSegment(value: w, label: WalletLabel(w)),
                 ],
                 selected: {store.wallet},
                 onSelectionChanged: (s) {
@@ -141,6 +141,7 @@ class _SendScreenState extends State<SendScreen> with SingleTickerProviderStateM
                   store.commit();
                 },
                 style: SegmentedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
                   selectedBackgroundColor: t.accent,
                   selectedForegroundColor: t.onAccent,
                 ),
@@ -159,7 +160,7 @@ class _SendScreenState extends State<SendScreen> with SingleTickerProviderStateM
                             children: [
                               Text('من', style: TextStyle(color: t.muted, fontSize: 13)),
                               Text(
-                                'محفظة ${walletNames[store.wallet]}',
+                                walletNames[store.wallet]!,
                                 style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
                               ),
                               Text(

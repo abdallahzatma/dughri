@@ -107,4 +107,18 @@ void main() {
     expect(find.text('هالخدمة لشرائح جوال بس.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('wallet names show in full, even with large text', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await open(tester);
+    expect(find.textContaining('محفظة'), findsNothing);
+    final tabs = find.byType(SegmentedButton<String>);
+    final label = find.descendant(of: tabs, matching: find.text('بنك فلسطين'));
+    final box = tester.renderObject<RenderBox>(label);
+    // Laid out at its full one-line width, and drawn inside the tabs.
+    expect(box.size.width, greaterThanOrEqualTo(box.getMaxIntrinsicWidth(double.infinity) - .5));
+    expect(tester.getRect(label).left, greaterThanOrEqualTo(tester.getRect(tabs).left));
+    expect(tester.takeException(), isNull);
+  });
 }
