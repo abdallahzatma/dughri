@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -143,7 +144,7 @@ class Shell extends StatefulWidget {
   State<Shell> createState() => _ShellState();
 }
 
-class _ShellState extends State<Shell> {
+class _ShellState extends State<Shell> with WidgetsBindingObserver {
   int _tab = 0;
   final _number = TextEditingController();
   final _amount = TextEditingController();
@@ -151,7 +152,30 @@ class _ShellState extends State<Shell> {
   Store get store => widget.store;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _refreshContacts();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // The user may have added a name, or changed the permission, while away.
+    if (state == AppLifecycleState.resumed) _refreshContacts();
+  }
+
+  /// Silent: does nothing visible unless names were already allowed.
+  Future<void> _refreshContacts() async {
+    try {
+      await store.loadContacts();
+    } on PlatformException catch (e) {
+      debugPrint('Could not read contacts: $e');
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _number.dispose();
     _amount.dispose();
     super.dispose();
@@ -189,6 +213,7 @@ class _ShellState extends State<Shell> {
           2 => PeopleScreen(
             store: store,
             onPick: (p) => _fill(p.number, wallet: p.wallet),
+            onPickContact: (c) => _fill(c.number),
           ),
           3 => LogScreen(store: store),
           _ => SettingsScreen(store: store),

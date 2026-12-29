@@ -10,6 +10,18 @@ void main() {
     expect(isMobile('059000000'), isFalse);
   });
 
+  test('phone names keep local mobile numbers, each once', () {
+    final list = mobileContacts([
+      (name: ' أحمد ', number: '+970 59-000-0001'),
+      (name: 'أحمد شغل', number: '0590000001'),
+      (name: 'أرضي', number: '082800000'),
+      (name: '', number: '0560000003'),
+    ]);
+    expect(list, [(name: 'أحمد', number: '0590000001'), (name: '056 000 0003', number: '0560000003')]);
+    expect(foldName('أحمد'), foldName('احمد'));
+    expect(foldName('فاطِمة'), foldName('فاطمه'));
+  });
+
   test('a pasted message gives the number and the shekel amount', () {
     final m = parseMessage('حوّلي ٥٠ شيكل على 0590000001 الله يخليك')!;
     expect(m.number, '0590000001');

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core.dart';
+import 'phone.dart';
 
 /// Everything the app remembers. It stays on the phone, and holds no PIN.
 class Store extends ChangeNotifier {
@@ -71,5 +72,19 @@ class Store extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Read from the phone each time the app opens, and never saved. Null until the user allows it.
+  List<Contact>? contacts;
+
+  /// Returns false if reading names is not allowed.
+  Future<bool> loadContacts({bool ask = false}) async {
+    contacts = await Phone.contacts(ask: ask);
+    notifyListeners();
+    return contacts != null;
+  }
+
   Person? personByNumber(String number) => people.where((p) => p.number == number).firstOrNull;
+
+  /// The saved name, or else the name on the phone.
+  String? nameOf(String number) =>
+      personByNumber(number)?.name ?? contacts?.where((c) => c.number == number).firstOrNull?.name;
 }

@@ -8,6 +8,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.provider.ContactsContract.CommonDataKinds.Phone
+import android.provider.Settings
 import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
 import android.telephony.SubscriptionManager
@@ -22,18 +24,29 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 
 private const val REQUEST_DIAL = 71
+private const val REQUEST_CONTACTS = 72
 private const val NOTE_ID = 1
 private const val NOTE_CHANNEL = "carry"
 private val USSD = Regex("^[*#][0-9*#]{0,60}#$")
 
 class MainActivity : FlutterFragmentActivity() {
     private var pending: Pair<MethodCall, MethodChannel.Result>? = null
+    private var pendingContacts: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ps.dughri/phone").setMethodCallHandler { call, result ->
             when (call.method) {
                 "dial" -> askThenDial(call, result)
+                "contacts" -> contacts(call.argument<Boolean>("ask") == true, result)
+                "appSettings" -> try {
+                    startActivity(
+                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
+                    )
+                    result.success(null)
+                } catch (e: Exception) {
+                    result.error("settings_failed", e.message, null)
+                }
                 "clear" -> {
                     getSystemService(NotificationManager::class.java).cancel(NOTE_ID)
                     result.success(null)
@@ -72,10 +85,52 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_CONTACTS) {
+            val result = pendingContacts ?: return
+            pendingContacts = null
+            if (has(Manifest.permission.READ_CONTACTS)) readContacts(result) else result.success(null)
+            return
+        }
         if (requestCode != REQUEST_DIAL) return
         val (call, result) = pending ?: return
         pending = null
         dial(call, result)
+    }
+
+    /** Answers with the phone's contacts, or null if the user has not allowed reading them. */
+    private fun contacts(ask: Boolean, result: MethodChannel.Result) {
+        when {
+            has(Manifest.permission.READ_CONTACTS) -> readContacts(result)
+            !ask -> result.success(null)
+            pendingContacts != null || pending != null -> result.error("busy", "A permission is already being asked", null)
+            else -> {
+                pendingContacts = result
+                ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.READ_CONTACTS), REQUEST_CONTACTS)
+            }
+        }
+    }
+
+    private fun readContacts(result: MethodChannel.Result) {
+        // Off the main thread: a phone can hold thousands of names.
+        Thread {
+            try {
+                val rows = ArrayList<Map<String, String>>()
+                contentResolver.query(
+                    Phone.CONTENT_URI,
+                    arrayOf(Phone.DISPLAY_NAME_PRIMARY, Phone.NUMBER),
+                    null,
+                    null,
+                    Phone.SORT_KEY_PRIMARY,
+                )?.use {
+                    while (it.moveToNext()) {
+                        rows.add(mapOf("name" to it.getString(0).orEmpty(), "number" to it.getString(1).orEmpty()))
+                    }
+                }
+                runOnUiThread { result.success(rows) }
+            } catch (e: Exception) {
+                runOnUiThread { result.error("contacts_failed", e.message, null) }
+            }
+        }.start()
     }
 
     private fun dial(call: MethodCall, result: MethodChannel.Result) {
