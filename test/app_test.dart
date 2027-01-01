@@ -104,7 +104,7 @@ void main() {
     await tester.tap(find.text('حوّل دغري'));
     await tester.pumpAndSettle();
     expect(find.text('*110#'), findsOneWidget);
-    expect(find.text('هالخدمة لشرائح جوال بس.'), findsOneWidget);
+    expect(find.textContaining('هالخدمة لشرائح جوال بس.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -119,6 +119,88 @@ void main() {
     // Laid out at its full one-line width, and drawn inside the tabs.
     expect(box.size.width, greaterThanOrEqualTo(box.getMaxIntrinsicWidth(double.infinity) - .5));
     expect(tester.getRect(label).left, greaterThanOrEqualTo(tester.getRect(tabs).left));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('PalPay pays a merchant with its own code, still marked unconfirmed', (tester) async {
+    final store = await open(tester);
+    expect(find.text('لتاجر'), findsNothing);
+    await tester.tap(find.text('بال باي').first);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), '0590000001');
+    await tester.tap(find.text('لتاجر'));
+    await tester.pumpAndSettle();
+    expect(find.text('059 000 0001'), findsNothing); // the phone number is not reused as a merchant ID
+
+    await tester.enterText(find.byType(TextField).at(0), '١٢٣٤٥٦');
+    await tester.enterText(find.byType(TextField).at(1), '50');
+    await tester.tap(find.text('حوّل دغري'));
+    await tester.pumpAndSettle();
+    expect(find.text('غير مؤكد، بدون مصدر رسمي'), findsOneWidget);
+    await tester.ensureVisible(find.text('تأكدت من الكود، اتصل'));
+    await tester.tap(find.text('تأكدت من الكود، اتصل'));
+    await tester.pumpAndSettle();
+    expect(calls.single.arguments['code'], '*370*2*123456*50#');
+    expect(store.txs.single.merchant, isTrue);
+    expect(store.codes['palpay_merchant']!.source, CodeSource.reported);
+    expect(store.codes['palpay']!.confirmed, isFalse); // each code is confirmed on its own
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('PalPay sends to a friend with the direct code', (tester) async {
+    final store = await open(tester);
+    store.wallet = 'palpay';
+    store.commit();
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), '0590000001');
+    await tester.enterText(find.byType(TextField).at(1), '50');
+    await tester.tap(find.text('حوّل دغري'));
+    await tester.pumpAndSettle();
+    expect(find.text('*370*1*1*0590000001*50#'), findsOneWidget);
+    expect(calls, isEmpty);
+  });
+
+  test('an install without a PalPay code gets one', () async {
+    SharedPreferences.setMockInitialValues({
+      'dughri.v1': '{"codesRev":2,"codes":{"palpay":{"code":"","source":"none","confirmed":false}}}',
+    });
+    final store = Store(await SharedPreferences.getInstance());
+    expect(store.codes['palpay']!.code, defaultCodes['palpay']!.code);
+    expect(store.codes['palpay']!.confirmed, isFalse);
+  });
+
+  testWidgets('a Jawwal Pay merchant payment never uses a direct friend code', (tester) async {
+    final store = await open(tester);
+    store.codes['jawwal'] = const CodeConfig('*110*1*1*{number}*{amount}#', CodeSource.user, true);
+    store.wallet = 'jawwal';
+    store.commit();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('لتاجر'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), '123456');
+    await tester.enterText(find.byType(TextField).at(1), '50');
+    await tester.tap(find.text('حوّل دغري'));
+    await tester.pumpAndSettle();
+    expect(find.text('*110#'), findsOneWidget);
+    await tester.ensureVisible(find.text('خطوات الدفع على الشاشة'));
+    await tester.tap(find.text('خطوات الدفع على الشاشة'));
+    await tester.pumpAndSettle();
+    expect(find.text('اختر 2، الدفع لتاجر'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the Ooredoo code from Settings stays marked as unconfirmed', (tester) async {
+    final store = await open(tester);
+    await tester.tap(find.text('الإعدادات'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('جوال باي لصديق'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('شريحة أوريدو'));
+    await tester.tap(find.text('احفظ الكود'));
+    await tester.pumpAndSettle();
+    expect(store.codes['jawwal']!.code, '*268#');
+    expect(store.codes['jawwal']!.source, CodeSource.news);
+    expect(store.codes['jawwal']!.confirmed, isFalse);
     expect(tester.takeException(), isNull);
   });
 }

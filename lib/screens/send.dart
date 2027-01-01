@@ -13,10 +13,14 @@ class SendScreen extends StatefulWidget {
     required this.store,
     required this.number,
     required this.amount,
+    required this.merchant,
     required this.onPeople,
   });
   final Store store;
   final TextEditingController number, amount;
+
+  /// Whether the number is a merchant ID. Counts only for wallets in [merchantCodeIds].
+  final ValueNotifier<bool> merchant;
   final VoidCallback onPeople;
   @override
   State<SendScreen> createState() => _SendScreenState();
@@ -36,6 +40,15 @@ class _SendScreenState extends State<SendScreen> with SingleTickerProviderStateM
     super.dispose();
   }
 
+  bool get _merchant => widget.merchant.value && merchantCodeIds.containsKey(store.wallet);
+
+  /// A merchant ID and a phone number are never interchangeable, so switching empties the field.
+  void _setMerchant(bool on) {
+    if (on == widget.merchant.value) return;
+    widget.merchant.value = on;
+    widget.number.clear();
+  }
+
   void _say(String? error) => setState(() => _error = error);
 
   Future<void> _paste() async {
@@ -50,33 +63,45 @@ class _SendScreenState extends State<SendScreen> with SingleTickerProviderStateM
 
   Future<void> _send() async {
     FocusScope.of(context).unfocus();
-    final number = cleanNumber(widget.number.text);
+    final merchant = _merchant;
+    final number = merchant ? cleanMerchant(widget.number.text) : cleanNumber(widget.number.text);
     final amount = parseAmount(widget.amount.text);
-    if (!isMobile(number)) return _say('اكتب رقم محمول من ١٠ خانات يبدأ بـ 059 أو 056.');
+    if (merchant && !isMerchant(number)) return _say('اكتب رقم التاجر، أرقام بس.');
+    if (!merchant && !isMobile(number)) return _say('اكتب رقم محمول من ١٠ خانات يبدأ بـ 059 أو 056.');
     if (amount == null) return _say('اكتب المبلغ.');
     _say(null);
 
     final wallet = store.wallet;
-    var config = store.codes[wallet]!;
+    final codeId = merchant ? merchantCodeIds[wallet]! : wallet;
+    var config = store.codes[codeId]!;
     if (config.code.isEmpty) {
-      await editCode(context, store, wallet);
-      config = store.codes[wallet]!;
+      await editCode(context, store, codeId);
+      config = store.codes[codeId]!;
       if (config.code.isEmpty) return;
     }
-    final code = buildDial(config.code, number, amount);
+    final code = buildDial(config.code, number, amount, merchant: merchant);
     if (code == null) return _say('كودك ما بيقبل كسور. اكتب مبلغ صحيح.');
     if (!mounted) return;
 
-    final name = store.personByNumber(number)?.name ?? spacedNumber(number);
+    var name = store.personByNumber(number)?.name ?? spacedNumber(number);
+    if (merchant) name = 'تاجر $number';
     final go = await showPanelSheet<bool>(
       context,
-      (c) =>
-          _Review(store: store, wallet: wallet, name: name, number: number, amount: amount, code: code, config: config),
+      (c) => _Review(
+        store: store,
+        wallet: wallet,
+        name: name,
+        number: number,
+        amount: amount,
+        code: code,
+        config: config,
+        merchant: merchant,
+      ),
     );
     if (go != true || !mounted) return;
 
     if (!config.confirmed) {
-      store.codes[wallet] = CodeConfig(config.code, config.source, true);
+      store.codes[codeId] = CodeConfig(config.code, config.source, true);
       store.commit();
     }
     setState(() => _busy = true);
@@ -88,6 +113,7 @@ class _SendScreenState extends State<SendScreen> with SingleTickerProviderStateM
       name: name,
       wallet: wallet,
       amount: amount,
+      merchant: merchant,
     );
     try {
       // Saved as waiting before the call, so it is not lost if Android closes the app.
@@ -96,7 +122,7 @@ class _SendScreenState extends State<SendScreen> with SingleTickerProviderStateM
       await Phone.dial(
         code,
         sim: store.sims[wallet]!,
-        title: 'الرقم ${spacedNumber(number)}',
+        title: merchant ? 'رقم التاجر $number' : 'الرقم ${spacedNumber(number)}',
         text: 'المبلغ ${money(amount)}',
       );
       widget.number.clear();
@@ -131,12 +157,11 @@ class _SendScreenState extends State<SendScreen> with SingleTickerProviderStateM
             children: [
               SegmentedButton<String>(
                 showSelectedIcon: false,
-                segments: [
-                  for (final w in walletIds) ButtonSegment(value: w, label: WalletLabel(w)),
-                ],
+                segments: [for (final w in walletIds) ButtonSegment(value: w, label: WalletLabel(w))],
                 selected: {store.wallet},
                 onSelectionChanged: (s) {
                   store.wallet = s.first;
+                  _setMerchant(false);
                   _say(null);
                   store.commit();
                 },
@@ -147,6 +172,21 @@ class _SendScreenState extends State<SendScreen> with SingleTickerProviderStateM
                 ),
               ),
               const SizedBox(height: 14),
+              if (merchantCodeIds.containsKey(store.wallet)) ...[
+                SegmentedButton<bool>(
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(value: false, label: Text('لصديق')),
+                    ButtonSegment(value: true, label: Text('لتاجر')),
+                  ],
+                  selected: {_merchant},
+                  onSelectionChanged: (s) {
+                    _setMerchant(s.first);
+                    _say(null);
+                  },
+                ),
+                const SizedBox(height: 14),
+              ],
               Panel(
                 padding: const EdgeInsets.fromLTRB(14, 18, 14, 14),
                 child: Stack(
@@ -174,43 +214,53 @@ class _SendScreenState extends State<SendScreen> with SingleTickerProviderStateM
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('إلى رقم', style: TextStyle(color: t.muted, fontSize: 13)),
+                              Text(
+                                _merchant ? 'إلى رقم التاجر' : 'إلى رقم',
+                                style: TextStyle(color: t.muted, fontSize: 13),
+                              ),
                               TextField(
                                 controller: widget.number,
                                 keyboardType: TextInputType.phone,
                                 textDirection: TextDirection.ltr,
                                 textAlign: TextAlign.right,
                                 style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
-                                decoration: const InputDecoration(
-                                  hintText: '059 000 0000',
+                                decoration: InputDecoration(
+                                  hintText: _merchant ? '123456' : '059 000 0000',
                                   hintTextDirection: TextDirection.ltr,
                                   filled: false,
-                                  border: UnderlineInputBorder(),
+                                  border: const UnderlineInputBorder(),
                                 ),
                                 onChanged: (_) => _say(null),
                               ),
-                              ValueListenableBuilder(
-                                valueListenable: widget.number,
-                                builder: (c, v, _) => Text(
-                                  store.personByNumber(cleanNumber(v.text))?.name ?? '',
-                                  style: TextStyle(color: t.ok, fontWeight: FontWeight.w700, fontSize: 13),
+                              if (_merchant)
+                                Text(
+                                  'الرقم الخاص بالمحل (Merchant ID)، مش رقم جوال صاحبه.',
+                                  style: TextStyle(color: t.muted, fontSize: 13),
+                                )
+                              else ...[
+                                ValueListenableBuilder(
+                                  valueListenable: widget.number,
+                                  builder: (c, v, _) => Text(
+                                    store.personByNumber(cleanNumber(v.text))?.name ?? '',
+                                    style: TextStyle(color: t.ok, fontWeight: FontWeight.w700, fontSize: 13),
+                                  ),
                                 ),
-                              ),
-                              Wrap(
-                                spacing: 8,
-                                children: [
-                                  ActionChip(
-                                    visualDensity: VisualDensity.compact,
-                                    label: const Text('المستفيدين'),
-                                    onPressed: widget.onPeople,
-                                  ),
-                                  ActionChip(
-                                    visualDensity: VisualDensity.compact,
-                                    label: const Text('التقط من رسالة'),
-                                    onPressed: _paste,
-                                  ),
-                                ],
-                              ),
+                                Wrap(
+                                  spacing: 8,
+                                  children: [
+                                    ActionChip(
+                                      visualDensity: VisualDensity.compact,
+                                      label: const Text('المستفيدين'),
+                                      onPressed: widget.onPeople,
+                                    ),
+                                    ActionChip(
+                                      visualDensity: VisualDensity.compact,
+                                      label: const Text('التقط من رسالة'),
+                                      onPressed: _paste,
+                                    ),
+                                  ],
+                                ),
+                              ],
                             ],
                           ),
                         ),
@@ -289,7 +339,7 @@ class _SendScreenState extends State<SendScreen> with SingleTickerProviderStateM
                   ],
                 ),
               ),
-              if (store.people.isNotEmpty) ...[
+              if (store.people.isNotEmpty && !_merchant) ...[
                 const Heading('من المستفيدين'),
                 SizedBox(
                   height: 92,
@@ -393,11 +443,13 @@ class _Review extends StatelessWidget {
     required this.amount,
     required this.code,
     required this.config,
+    required this.merchant,
   });
   final Store store;
   final String wallet, name, number, code;
   final double amount;
   final CodeConfig config;
+  final bool merchant;
 
   Widget _line(BuildContext c, String label, String value, {bool ltr = false}) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 7),
@@ -421,7 +473,7 @@ class _Review extends StatelessWidget {
       children: [
         const Text('راجع قبل ما تتصل', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
         _line(context, 'إلى', name),
-        _line(context, 'الرقم', spacedNumber(number), ltr: true),
+        _line(context, merchant ? 'رقم التاجر' : 'الرقم', merchant ? number : spacedNumber(number), ltr: true),
         _line(context, 'المبلغ', money(amount)),
         _line(context, 'من', sim == 0 ? walletNames[wallet]! : '${walletNames[wallet]}، شريحة $sim'),
         const SizedBox(height: 8),
@@ -429,7 +481,10 @@ class _Review extends StatelessWidget {
           child: Column(
             children: [
               const Text('رح يتصل التلفون على'),
-              Ltr(code, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Ltr(code, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
+              ),
               SourceBadge(config.source),
             ],
           ),
@@ -455,13 +510,19 @@ class _Review extends StatelessWidget {
         if (wallet == 'jawwal' && config.source == CodeSource.official) ...[
           const Padding(
             padding: EdgeInsets.only(top: 10),
-            child: Text('هالخدمة لشرائح جوال بس.', style: TextStyle(fontSize: 13)),
+            child: Text(
+              'هالخدمة لشرائح جوال بس. راجع الرقم منيح، الشبكة ممكن ما تعرض اسم المستلم.',
+              style: TextStyle(fontSize: 13),
+            ),
           ),
           ExpansionTile(
-            title: const Text('خطوات التحويل على الشاشة', style: TextStyle(fontSize: 14)),
+            title: Text(
+              merchant ? 'خطوات الدفع على الشاشة' : 'خطوات التحويل على الشاشة',
+              style: TextStyle(fontSize: 14),
+            ),
             children: [
-              for (var i = 0; i < jawwalSteps.length; i++)
-                ListTile(dense: true, leading: Text('${i + 1}'), title: Text(jawwalSteps[i])),
+              for (final (i, s) in (merchant ? jawwalMerchantSteps : jawwalSteps).indexed)
+                ListTile(dense: true, leading: Text('${i + 1}'), title: Text(s)),
             ],
           ),
         ],

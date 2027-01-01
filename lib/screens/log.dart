@@ -144,7 +144,9 @@ class _LogScreenState extends State<LogScreen> {
                   ListTile(
                     leading: Avatar(x.name),
                     title: Text(x.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                    subtitle: Text('${x.date.day} ${monthNames[x.date.month - 1]}، ${walletNames[x.wallet]}'),
+                    subtitle: Text(
+                      '${x.date.day} ${monthNames[x.date.month - 1]}، ${walletNames[x.wallet]}${x.merchant ? '، دفع لتاجر' : ''}',
+                    ),
                     trailing: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.end,

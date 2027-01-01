@@ -15,6 +15,7 @@ class SourceBadge extends StatelessWidget {
     final (label, warn) = switch (source) {
       CodeSource.official => ('من الموقع الرسمي', false),
       CodeSource.news => ('من خبر صحفي، غير مؤكد', true),
+      CodeSource.reported => ('غير مؤكد، بدون مصدر رسمي', true),
       CodeSource.user => ('إنت كتبته', false),
       CodeSource.none => ('ما لقيت كود منشور', true),
     };
@@ -42,6 +43,7 @@ class _CodeForm extends StatefulWidget {
 
 class _CodeFormState extends State<_CodeForm> {
   late final _code = TextEditingController(text: widget.store.codes[widget.wallet]!.code);
+  late final _jawwal = widget.wallet.startsWith('jawwal');
   String? _error;
 
   @override
@@ -58,7 +60,7 @@ class _CodeFormState extends State<_CodeForm> {
         ? const CodeConfig('', CodeSource.none, false)
         : v == d.code
         ? d
-        : widget.wallet == 'jawwal' && v == jawwalPayOoredoo.code
+        : _jawwal && v == jawwalPayOoredoo.code
         ? jawwalPayOoredoo
         : CodeConfig(v, CodeSource.user, true);
     widget.store.commit();
@@ -69,7 +71,7 @@ class _CodeFormState extends State<_CodeForm> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Text('كود ${walletNames[widget.wallet]}', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+      Text('كود ${codeNames[widget.wallet]}', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
       const SizedBox(height: 12),
       TextField(
         controller: _code,
@@ -82,14 +84,23 @@ class _CodeFormState extends State<_CodeForm> {
         'إذا في صيغة مباشرة بتعرفها، حط {number} مكان الرقم و {amount} مكان المبلغ. لا تحط رمزك السري أبدًا.',
         style: TextStyle(fontSize: 13),
       ),
-      if (widget.wallet == 'jawwal')
-        const Padding(
-          padding: EdgeInsets.only(top: 8),
-          child: Text(
-            'الكود الرسمي \u2066*110#\u2069 لشرائح جوال. لأوريدو انذكر \u2066*268#\u2069 بخبر صحفي، وهو غير مؤكد.',
-            style: TextStyle(fontSize: 13),
-          ),
+      if (_jawwal) ...[
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          children: [
+            ActionChip(
+              label: const Text('شريحة جوال \u2066*110#\u2069'),
+              onPressed: () => _code.text = defaultCodes['jawwal']!.code,
+            ),
+            ActionChip(
+              label: const Text('شريحة أوريدو \u2066*268#\u2069'),
+              onPressed: () => _code.text = jawwalPayOoredoo.code,
+            ),
+          ],
         ),
+        const Text('كود جوال رسمي. كود أوريدو من خبر صحفي، وغير مؤكد.', style: TextStyle(fontSize: 13)),
+      ],
       if (_error != null)
         Padding(
           padding: const EdgeInsets.only(top: 8),
@@ -130,17 +141,33 @@ class SettingsScreen extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Column(
           children: [
-            for (final w in walletIds)
+            for (final w in codeNames.keys)
               ListTile(
-                title: Text(walletNames[w]!),
-                subtitle: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: SourceBadge(store.codes[w]!.source),
+                title: Text(codeNames[w]!),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SourceBadge(store.codes[w]!.source),
+                    // A direct code is too long to sit beside the name.
+                    if (store.codes[w]!.code.length > 8)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Ltr(
+                            store.codes[w]!.code,
+                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
-                trailing: Ltr(
-                  store.codes[w]!.code.isEmpty ? '...' : store.codes[w]!.code,
-                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-                ),
+                trailing: store.codes[w]!.code.length > 8
+                    ? null
+                    : Ltr(
+                        store.codes[w]!.code.isEmpty ? '...' : store.codes[w]!.code,
+                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                      ),
                 onTap: () => editCode(context, store, w),
               ),
           ],

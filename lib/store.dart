@@ -13,7 +13,7 @@ class Store extends ChangeNotifier {
   static const _key = 'dughri.v1';
 
   /// Raise this whenever [defaultCodes] changes, so old installs pick the change up.
-  static const _codesRev = 2;
+  static const _codesRev = 3;
   final SharedPreferences _prefs;
 
   String wallet = 'bop';
@@ -36,10 +36,12 @@ class Store extends ChangeNotifier {
       myNumber = j['myNumber'] ?? '';
       for (final w in walletIds) {
         sims[w] = j['sims']?[w] ?? 0;
+      }
+      for (final w in codeNames.keys) {
         if (j['codes']?[w] != null) {
           final saved = CodeConfig.fromJson(j['codes'][w]);
           // Codes the app itself supplied follow its newer defaults; codes the user typed stay.
-          final supplied = saved.source == CodeSource.news || saved.source == CodeSource.official;
+          final supplied = saved.source != CodeSource.user;
           if (j['codesRev'] == _codesRev || !supplied) codes[w] = saved;
         }
       }

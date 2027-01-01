@@ -242,8 +242,6 @@ class WalletLabel extends StatelessWidget {
   const WalletLabel(this.wallet, {super.key});
   final String wallet;
   @override
-  Widget build(BuildContext context) => FittedBox(
-    fit: BoxFit.scaleDown,
-    child: Text(walletNames[wallet]!, maxLines: 1, softWrap: false),
-  );
+  Widget build(BuildContext context) =>
+      FittedBox(fit: BoxFit.scaleDown, child: Text(walletNames[wallet]!, maxLines: 1, softWrap: false));
 }

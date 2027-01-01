@@ -147,6 +147,7 @@ class _ShellState extends State<Shell> {
   int _tab = 0;
   final _number = TextEditingController();
   final _amount = TextEditingController();
+  final _merchant = ValueNotifier(false);
 
   Store get store => widget.store;
 
@@ -154,11 +155,13 @@ class _ShellState extends State<Shell> {
   void dispose() {
     _number.dispose();
     _amount.dispose();
+    _merchant.dispose();
     super.dispose();
   }
 
   /// Puts a recipient into the send screen. Nothing is dialed from here.
   void _fill(String number, {String? wallet, double? amount}) {
+    _merchant.value = false;
     _number.text = spacedNumber(number);
     if (amount != null) _amount.text = plainAmount(amount);
     if (wallet != null) {
@@ -184,7 +187,13 @@ class _ShellState extends State<Shell> {
       ),
       body: SafeArea(
         child: switch (_tab) {
-          0 => SendScreen(store: store, number: _number, amount: _amount, onPeople: () => setState(() => _tab = 2)),
+          0 => SendScreen(
+            store: store,
+            number: _number,
+            amount: _amount,
+            merchant: _merchant,
+            onPeople: () => setState(() => _tab = 2),
+          ),
           1 => QrScreen(store: store, onRead: _fill),
           2 => PeopleScreen(
             store: store,
