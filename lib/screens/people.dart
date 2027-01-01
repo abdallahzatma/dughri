@@ -134,9 +134,10 @@ class _PersonFormState extends State<_PersonForm> {
       const SizedBox(height: 10),
       SegmentedButton<String>(
         showSelectedIcon: false,
-        segments: [for (final w in walletIds) ButtonSegment(value: w, label: Text(walletNames[w]!, maxLines: 1))],
+        segments: [for (final w in walletIds) ButtonSegment(value: w, label: WalletLabel(w))],
         selected: {_wallet},
         onSelectionChanged: (s) => setState(() => _wallet = s.first),
+        style: SegmentedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6)),
       ),
       if (_error != null)
         Padding(

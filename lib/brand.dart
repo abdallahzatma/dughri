@@ -2,6 +2,8 @@ import 'dart:ui' show PathMetric;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'core.dart';
+
 class Brand {
   static const cobalt = Color(0xFF2436D6);
   static const saffron = Color(0xFFFFC43D);
@@ -234,3 +236,12 @@ Future<T?> showPanelSheet<T>(BuildContext context, Widget Function(BuildContext)
     child: builder(c),
   ),
 );
+
+/// A wallet's name on one line. It shrinks to fit instead of being cut off.
+class WalletLabel extends StatelessWidget {
+  const WalletLabel(this.wallet, {super.key});
+  final String wallet;
+  @override
+  Widget build(BuildContext context) =>
+      FittedBox(fit: BoxFit.scaleDown, child: Text(walletNames[wallet]!, maxLines: 1, softWrap: false));
+}

@@ -3,16 +3,18 @@
 Android helper that opens a Palestinian wallet's USSD menu with the number and amount kept in view.
 Arabic, right to left, light and dark. No account, no internet permission, never asks for or stores the wallet PIN.
 
-## USSD codes (checked 29 Dec 2026)
+## USSD codes (checked 1 Jan 2027)
 
 | Wallet | Code | Source | Status |
 |---|---|---|---|
 | Bank of Palestine | `*267#` | bankofpalestine.com, retail > electronic services > digital banking > USSD | official |
-| Jawwal Pay | `*110#` | jawwalpay.ps/item-1742116514 (text supplied by the project owner, 29 Dec 2026) | official, Jawwal SIMs only |
-| Jawwal Pay, Ooredoo SIM | `*268#` | felesteen.news, 30 Aug 2026 | unconfirmed, not a default; stays marked if typed in Settings |
-| PalPay | none | no published code found | user enters it in Settings |
+| Jawwal Pay | `*110#` | jawwalpay.ps/item-1742116514 (text supplied by the project owner, 29 Dec 2026) | official, Jawwal SIMs only. Menu: 1 friend, 2 merchant (seen on a phone, 1 Jan 2027) |
+| Jawwal Pay, Ooredoo SIM | `*268#` | felesteen.news, 30 Aug 2026 | unconfirmed, not a default; offered in Settings, stays marked |
+| Jawwal Pay, direct | `*110*1*1*{number}*{amount}#`, `*268*1*{number}*{amount}#` | supplied by the project owner, 1 Jan 2027 | unconfirmed and said to depend on the SIM, so not in the app; the menu is used |
+| PalPay, to a friend | `*370*1*1*{number}*{amount}#` | felesteen.news/post/180446, 9 May 2026 | unconfirmed, asks before first use |
+| PalPay, to a merchant | `*370*2*{number}*{amount}#` | supplied by the project owner, 1 Jan 2027; no official page found | unconfirmed, asks before first use |
 
-A code may hold `{number}` and `{amount}` if a direct format is confirmed.
+A code may hold `{number}` and `{amount}` for a direct format.
 
 ## Build
 
