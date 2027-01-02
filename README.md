@@ -25,9 +25,10 @@ A code may hold `{number}` and `{amount}` for a direct format.
 
 Building needs the Android SDK. `.github/workflows/apk.yml` builds the APKs on GitHub and checks that
 the app has no internet permission. The release build is signed with the debug key of the machine that
-builds it, so installing a newer build means removing the old one first. For testing only.
+builds it. An update installs over an older build only if both used the same key; otherwise the old one
+has to be removed first, with its data. Keep the trial key outside this repository. For testing only.
 
 ## Not yet verified
 
-Dialing, SIM choice, reading contacts and the reminder notification compile, but have not been run on a phone.
+Dialing, SIM choice, reading contacts, and the reminder with its copy buttons compile, but have not been run on a phone.
 Font: Alexandria, SIL Open Font License (assets/fonts/OFL.txt).

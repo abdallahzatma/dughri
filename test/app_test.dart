@@ -263,4 +263,123 @@ void main() {
     expect(store.codes['jawwal']!.confirmed, isFalse);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('picking a person never changes the paying wallet by itself', (tester) async {
+    final store = await open(tester);
+    store.wallet = 'jawwal';
+    store.people.add(Person(id: 1, name: 'سارة', number: '0560000002', wallet: 'palpay'));
+    store.commit();
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('المستفيدين')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('سارة'));
+    await tester.pumpAndSettle();
+    expect(store.wallet, 'jawwal');
+    await tester.tap(find.text('حوّل من بال باي'));
+    await tester.pumpAndSettle();
+    expect(store.wallet, 'palpay');
+    expect(find.text('حوّل من بال باي'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a menu code copies the number, and a failed transfer keeps its details', (tester) async {
+    final store = await open(tester);
+    await tester.enterText(find.byType(TextField).at(0), '+970590000001');
+    await tester.enterText(find.byType(TextField).at(1), '50');
+    await tester.tap(find.text('حوّل دغري'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('اتصل'));
+    await tester.tap(find.text('اتصل'));
+    await tester.pumpAndSettle();
+    expect(calls.single.arguments['number'], '0590000001');
+    expect(calls.single.arguments['amount'], '50');
+    await tester.tap(find.text('ما تمّت'));
+    await tester.pumpAndSettle();
+    expect(store.txs.single.status, TxStatus.failed);
+    expect(find.text('059 000 0001'), findsOneWidget);
+  });
+
+  testWidgets('a missing SIM stops the transfer and says so', (tester) async {
+    final store = await open(tester);
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('ps.dughri/phone'), (
+      call,
+    ) async {
+      if (call.method == 'dial') throw PlatformException(code: 'no_sim');
+      return null;
+    });
+    await tester.tap(find.text('الشريحة: تلقائي'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('2'));
+    await tester.pumpAndSettle();
+    expect(store.sims['bop'], 2);
+    await tester.enterText(find.byType(TextField).at(0), '0590000001');
+    await tester.enterText(find.byType(TextField).at(1), '50');
+    await tester.tap(find.text('حوّل دغري'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('اتصل'));
+    await tester.tap(find.text('اتصل'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('ما لقيت شريحة 2'), findsOneWidget);
+    expect(store.txs, isEmpty);
+    expect(find.text('059 000 0001'), findsOneWidget);
+  });
+
+  testWidgets('the log corrects, repeats and deletes a transfer', (tester) async {
+    final store = await open(tester);
+    store.txs.add(
+      Tx(
+        id: DateTime.now().millisecondsSinceEpoch,
+        number: '123456',
+        name: 'تاجر 123456',
+        wallet: 'jawwal',
+        amount: 35,
+        status: TxStatus.done,
+        merchant: true,
+      ),
+    );
+    store.commit();
+    Future<void> openTx() async {
+      await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('السجل')));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('تاجر 123456'), 100, scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(find.text('تاجر 123456'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('تاجر 123456'));
+      await tester.pumpAndSettle();
+    }
+
+    await openTx();
+    await tester.tap(find.text('ما تمّت').last);
+    await tester.pumpAndSettle();
+    expect(store.txs.single.status, TxStatus.failed);
+    await tester.tap(find.text('حوّل كمان مرة'));
+    await tester.pumpAndSettle();
+    expect(store.wallet, 'jawwal');
+    expect(find.text('إلى رقم التاجر'), findsOneWidget);
+    expect(tester.widget<TextField>(find.byType(TextField).first).controller!.text, '123456');
+
+    await openTx();
+    await tester.tap(find.text('احذفها من السجل'));
+    await tester.pumpAndSettle();
+    expect(store.txs, hasLength(1));
+    await tester.tap(find.text('اكبس كمان مرة للحذف'));
+    await tester.pumpAndSettle();
+    expect(store.txs, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the same number is not saved twice', (tester) async {
+    final store = await open(tester);
+    store.people.add(Person(id: 1, name: 'سارة', number: '0560000002', wallet: 'palpay'));
+    store.commit();
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('المستفيدين')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ضيف مستفيد'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'الاسم'), 'سوسو');
+    await tester.enterText(find.widgetWithText(TextField, 'الرقم'), '0560000002');
+    await tester.tap(find.text('احفظ'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('محفوظ عندك باسم'), findsOneWidget);
+    expect(store.people, hasLength(1));
+  });
 }

@@ -195,8 +195,10 @@ class _PersonFormState extends State<_PersonForm> {
     final name = _name.text.trim();
     final number = cleanNumber(_number.text);
     if (name.isEmpty) return setState(() => _error = 'اكتب الاسم.');
-    if (!isMobile(number)) return setState(() => _error = 'الرقم لازم يبدأ بـ 059 أو 056 ويكون ١٠ خانات.');
+    if (!isMobile(number)) return setState(() => _error = 'الرقم لازم يبدأ بـ 059 أو 056 ويكون 10 خانات.');
     final p = widget.person;
+    final same = widget.store.personByNumber(number);
+    if (same != null && same != p) return setState(() => _error = 'هالرقم محفوظ عندك باسم «${same.name}».');
     if (p == null) {
       widget.store.people.insert(
         0,

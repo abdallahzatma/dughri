@@ -74,17 +74,49 @@ ThemeData themeFor(Tones t, Brightness b) => ThemeData(
   // Alexandria has no shekel sign; Android's own font supplies it.
   fontFamilyFallback: const ['Roboto'],
   scaffoldBackgroundColor: t.bg,
-  colorScheme: ColorScheme.fromSeed(
-    seedColor: Brand.cobalt,
-    brightness: b,
-  ).copyWith(primary: t.accent, onPrimary: t.onAccent, surface: t.surface, onSurface: t.text, error: t.bad),
+  colorScheme: ColorScheme.fromSeed(seedColor: Brand.cobalt, brightness: b).copyWith(
+    primary: t.accent,
+    onPrimary: t.onAccent,
+    surface: t.surface,
+    onSurface: t.text,
+    onSurfaceVariant: t.muted,
+    outline: t.line,
+    outlineVariant: t.line,
+    error: t.bad,
+  ),
   extensions: [t],
   appBarTheme: AppBarTheme(backgroundColor: t.bg, foregroundColor: t.text, surfaceTintColor: Colors.transparent),
   bottomSheetTheme: BottomSheetThemeData(backgroundColor: t.bg, surfaceTintColor: Colors.transparent),
-  navigationBarTheme: NavigationBarThemeData(backgroundColor: t.surface, indicatorColor: Brand.saffron),
+  navigationBarTheme: NavigationBarThemeData(
+    backgroundColor: t.surface,
+    indicatorColor: Brand.saffron,
+    iconTheme: WidgetStateProperty.resolveWith(
+      (s) => IconThemeData(color: s.contains(WidgetState.selected) ? Brand.ink : t.muted),
+    ),
+    labelTextStyle: WidgetStateProperty.resolveWith(
+      (s) =>
+          TextStyle(fontFamily: 'Alexandria', fontSize: 12, color: s.contains(WidgetState.selected) ? t.text : t.muted),
+    ),
+  ),
+  segmentedButtonTheme: SegmentedButtonThemeData(
+    style: SegmentedButton.styleFrom(
+      backgroundColor: t.surface,
+      foregroundColor: t.text,
+      selectedBackgroundColor: t.accent,
+      selectedForegroundColor: t.onAccent,
+      side: BorderSide(color: t.line),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      textStyle: const TextStyle(fontFamily: 'Alexandria', fontSize: 14, fontWeight: FontWeight.w700),
+    ),
+  ),
   inputDecorationTheme: InputDecorationTheme(
     filled: true,
     fillColor: t.surface,
+    hintStyle: TextStyle(color: t.muted, fontWeight: FontWeight.w400),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide(color: t.line),
+    ),
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
       borderSide: BorderSide(color: t.line),

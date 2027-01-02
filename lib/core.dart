@@ -109,8 +109,12 @@ String latinDigits(String s) {
   return out.toString();
 }
 
-String cleanNumber(String raw) =>
-    latinDigits(raw).replaceAll(RegExp(r'[^\d+]'), '').replaceFirst(RegExp(r'^(\+|00)(970|972)'), '0');
+/// Turns the ways a local mobile number is written (+970 59…, 97259…, 59…) into 059…
+String cleanNumber(String raw) {
+  final s = latinDigits(raw).replaceAll(RegExp(r'[^\d+]'), '');
+  final mobile = RegExp(r'^(?:(?:\+|00)?97[02]0?)?(5[69]\d{7})$').firstMatch(s);
+  return mobile != null ? '0${mobile.group(1)}' : s.replaceFirst(RegExp(r'^(\+|00)(970|972)'), '0');
+}
 
 bool isMobile(String n) => RegExp(r'^05[69]\d{7}$').hasMatch(n);
 

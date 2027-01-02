@@ -6,6 +6,9 @@ void main() {
     expect(cleanNumber('+970 59-000-0001'), '0590000001');
     expect(cleanNumber('٠٥٩٠٠٠٠٠٠١'), '0590000001');
     expect(cleanNumber('00972560000003'), '0560000003');
+    for (final raw in ['970590000001', '590000001', '+9700590000001']) {
+      expect(cleanNumber(raw), '0590000001');
+    }
     expect(isMobile('0590000001'), isTrue);
     expect(isMobile('059000000'), isFalse);
   });

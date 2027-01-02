@@ -3,6 +3,10 @@ package ps.dughri
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -141,13 +145,27 @@ class MainActivity : FlutterFragmentActivity() {
             return
         }
         try {
-            remind(call.argument<String>("title").orEmpty(), call.argument<String>("text").orEmpty())
+            val sim = call.argument<Int>("sim") ?: 0
+            val mayCall = has(Manifest.permission.CALL_PHONE)
+            val account = if (mayCall) account(sim) else null
+            // Never fall back to the other SIM: it can belong to another wallet.
+            if (mayCall && sim > 0 && account == null) {
+                val code = if (has(Manifest.permission.READ_PHONE_STATE)) "no_sim" else "sim_permission"
+                result.error(code, "SIM $sim cannot be used", null)
+                return
+            }
+            val number = call.argument<String>("number")
+            number?.let { copyText(this, it) }
+            remind(
+                call.argument<String>("title").orEmpty(),
+                call.argument<String>("text").orEmpty(),
+                number,
+                call.argument<String>("amount"),
+            )
             val uri = Uri.fromParts("tel", code, null)
-            if (has(Manifest.permission.CALL_PHONE)) {
+            if (mayCall) {
                 val intent = Intent(Intent.ACTION_CALL, uri)
-                account(call.argument<Int>("sim") ?: 0)?.let {
-                    intent.putExtra(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, it)
-                }
+                account?.let { intent.putExtra(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, it) }
                 startActivity(intent)
                 result.success("called")
             } else {
@@ -155,6 +173,7 @@ class MainActivity : FlutterFragmentActivity() {
                 result.success("dialer")
             }
         } catch (e: Exception) {
+            getSystemService(NotificationManager::class.java).cancel(NOTE_ID)
             result.error("dial_failed", e.message, null)
         }
     }
@@ -173,7 +192,7 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     /** Keeps the number and amount in view while the network's menu is open. */
-    private fun remind(title: String, text: String) {
+    private fun remind(title: String, text: String, number: String?, amount: String?) {
         if (Build.VERSION.SDK_INT >= 33 && !has(Manifest.permission.POST_NOTIFICATIONS)) return
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) {
@@ -181,14 +200,34 @@ class MainActivity : FlutterFragmentActivity() {
                 NotificationChannel(NOTE_CHANNEL, "تفاصيل التحويل", NotificationManager.IMPORTANCE_HIGH)
             )
         }
-        val note = NotificationCompat.Builder(this, NOTE_CHANNEL)
+        val builder = NotificationCompat.Builder(this, NOTE_CHANNEL)
             .setSmallIcon(R.drawable.ic_stat)
             .setContentTitle(title)
             .setContentText(text)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setTimeoutAfter(5 * 60 * 1000L)
-            .build()
-        manager.notify(NOTE_ID, note)
+        number?.let { builder.addAction(0, "انسخ الرقم", copyIntent(1, it)) }
+        amount?.let { builder.addAction(0, "انسخ المبلغ", copyIntent(2, it)) }
+        manager.notify(NOTE_ID, builder.build())
+    }
+
+    private fun copyIntent(id: Int, text: String) = PendingIntent.getBroadcast(
+        this,
+        id,
+        Intent(this, CopyReceiver::class.java).putExtra(COPY_TEXT, text),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+}
+
+private const val COPY_TEXT = "text"
+
+private fun copyText(context: Context, text: String) =
+    context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("dughri", text))
+
+/** The reminder's copy buttons, so the number and amount can be pasted into the network's menu. */
+class CopyReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        intent.getStringExtra(COPY_TEXT)?.let { copyText(context, it) }
     }
 }

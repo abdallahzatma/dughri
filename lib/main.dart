@@ -149,6 +149,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   final _number = TextEditingController();
   final _amount = TextEditingController();
   final _merchant = ValueNotifier(false);
+  ({String number, String wallet})? _scanned;
 
   Store get store => widget.store;
 
@@ -184,15 +185,23 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   }
 
   /// Puts a recipient into the send screen. Nothing is dialed from here.
+  /// [wallet] is the recipient's; the user's own wallet stays as they chose it.
   void _fill(String number, {String? wallet, double? amount}) {
     _merchant.value = false;
     _number.text = spacedNumber(number);
     if (amount != null) _amount.text = plainAmount(amount);
-    if (wallet != null) {
-      store.wallet = wallet;
-      store.commit();
-    }
-    setState(() => _tab = 0);
+    setState(() {
+      _scanned = wallet == null ? null : (number: number, wallet: wallet);
+      _tab = 0;
+    });
+  }
+
+  /// Fills in an earlier transfer again, from the same wallet.
+  void _repeat(Tx tx) {
+    store.wallet = tx.wallet;
+    store.commit();
+    _fill(tx.number, amount: tx.amount);
+    _merchant.value = tx.merchant;
   }
 
   @override
@@ -216,6 +225,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             number: _number,
             amount: _amount,
             merchant: _merchant,
+            scanned: _scanned,
             onPeople: () => setState(() => _tab = 2),
           ),
           1 => QrScreen(store: store, onRead: _fill),
@@ -224,7 +234,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             onPick: (p) => _fill(p.number, wallet: p.wallet),
             onPickContact: (c) => _fill(c.number),
           ),
-          3 => LogScreen(store: store),
+          3 => LogScreen(store: store, onRepeat: _repeat),
           _ => SettingsScreen(store: store),
         },
       ),
@@ -232,7 +242,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.arrow_forward_rounded), label: 'تحويل'),
+          NavigationDestination(icon: Icon(Icons.send_rounded), label: 'تحويل'),
           NavigationDestination(icon: Icon(Icons.qr_code_rounded), label: 'QR'),
           NavigationDestination(icon: Icon(Icons.person_outline_rounded), label: 'المستفيدين'),
           NavigationDestination(icon: Icon(Icons.bar_chart_rounded), label: 'السجل'),

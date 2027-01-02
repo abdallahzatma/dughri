@@ -46,6 +46,15 @@ class _CodeFormState extends State<_CodeForm> {
   late final _jawwal = widget.wallet.startsWith('jawwal');
   String? _error;
 
+  void _insert(String placeholder) {
+    final s = _code.selection;
+    final at = s.isValid ? s : TextSelection.collapsed(offset: _code.text.length);
+    _code.value = TextEditingValue(
+      text: _code.text.replaceRange(at.start, at.end, placeholder),
+      selection: TextSelection.collapsed(offset: at.start + placeholder.length),
+    );
+  }
+
   @override
   void dispose() {
     _code.dispose();
@@ -81,8 +90,17 @@ class _CodeFormState extends State<_CodeForm> {
       ),
       const SizedBox(height: 8),
       const Text(
-        'إذا في صيغة مباشرة بتعرفها، حط {number} مكان الرقم و {amount} مكان المبلغ. لا تحط رمزك السري أبدًا.',
+        'إذا بتعرف كود مباشر، استعمل الزرين لتحط مكان الرقم والمبلغ. لا تحط رمزك السري أبدًا.',
         style: TextStyle(fontSize: 13),
+      ),
+      const SizedBox(height: 8),
+      // The number pad has no braces, so the placeholders get buttons.
+      Wrap(
+        spacing: 8,
+        children: [
+          ActionChip(label: const Text('حط مكان الرقم'), onPressed: () => _insert('{number}')),
+          ActionChip(label: const Text('حط مكان المبلغ'), onPressed: () => _insert('{amount}')),
+        ],
       ),
       if (_jawwal) ...[
         const SizedBox(height: 8),
@@ -110,6 +128,42 @@ class _CodeFormState extends State<_CodeForm> {
     ],
   );
 }
+
+class SimChoice extends StatelessWidget {
+  const SimChoice({super.key, required this.store, required this.wallet, this.onPicked});
+  final Store store;
+  final String wallet;
+  final VoidCallback? onPicked;
+  @override
+  Widget build(BuildContext context) => SegmentedButton<int>(
+    showSelectedIcon: false,
+    segments: const [
+      ButtonSegment(value: 0, label: Text('تلقائي')),
+      ButtonSegment(value: 1, label: Text('1')),
+      ButtonSegment(value: 2, label: Text('2')),
+    ],
+    selected: {store.sims[wallet]!},
+    onSelectionChanged: (s) {
+      store.sims[wallet] = s.first;
+      store.commit();
+      onPicked?.call();
+    },
+  );
+}
+
+Future<void> pickSim(BuildContext context, Store store, String wallet) => showPanelSheet<void>(
+  context,
+  (c) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text('شريحة ${walletNames[wallet]}', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+      const SizedBox(height: 6),
+      const Text('اختار الشريحة المربوطة بالمحفظة. «تلقائي» يعني التلفون بيختار أو بيسألك.'),
+      const SizedBox(height: 14),
+      SimChoice(store: store, wallet: wallet, onPicked: () => Navigator.pop(c)),
+    ],
+  ),
+);
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key, required this.store});
@@ -181,24 +235,16 @@ class SettingsScreen extends StatelessWidget {
             for (final w in walletIds)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
+                child: Row(
                   children: [
-                    Text(walletNames[w]!),
-                    SegmentedButton<int>(
-                      showSelectedIcon: false,
-                      segments: const [
-                        ButtonSegment(value: 0, label: Text('تلقائي')),
-                        ButtonSegment(value: 1, label: Text('١')),
-                        ButtonSegment(value: 2, label: Text('٢')),
-                      ],
-                      selected: {store.sims[w]!},
-                      onSelectionChanged: (s) {
-                        store.sims[w] = s.first;
-                        store.commit();
-                      },
+                    Expanded(child: Text(walletNames[w]!)),
+                    // Shrinks with very large text instead of running off the panel.
+                    Flexible(
+                      flex: 2,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: SimChoice(store: store, wallet: w),
+                      ),
                     ),
                   ],
                 ),
