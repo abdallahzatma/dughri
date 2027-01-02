@@ -3,11 +3,11 @@ import 'package:material_ui/material_ui.dart';
 import '../brand.dart';
 import '../core.dart';
 import '../store.dart';
-import 'send.dart';
 
 class LogScreen extends StatefulWidget {
-  const LogScreen({super.key, required this.store});
+  const LogScreen({super.key, required this.store, required this.onRepeat});
   final Store store;
+  final ValueChanged<Tx> onRepeat;
   @override
   State<LogScreen> createState() => _LogScreenState();
 }
@@ -20,6 +20,13 @@ class _LogScreenState extends State<LogScreen> {
     _month = DateTime(_month.year, _month.month + by);
     _day = null;
   });
+
+  Future<void> _open(Tx tx) async {
+    final again = await showPanelSheet<bool>(context, (c) => _TxSheet(store: widget.store, tx: tx));
+    if (!mounted) return;
+    if (again == true) return widget.onRepeat(tx);
+    setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -144,7 +151,10 @@ class _LogScreenState extends State<LogScreen> {
                   ListTile(
                     leading: Avatar(x.name),
                     title: Text(x.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                    subtitle: Text('${x.date.day} ${monthNames[x.date.month - 1]}، ${walletNames[x.wallet]}'),
+                    subtitle: Text(
+                      '${walletNames[x.wallet]}\n${x.date.day} ${monthNames[x.date.month - 1]}',
+                      style: TextStyle(color: t.muted, fontSize: 13),
+                    ),
                     trailing: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.end,
@@ -167,16 +177,69 @@ class _LogScreenState extends State<LogScreen> {
                         ),
                       ],
                     ),
-                    onTap: x.status == TxStatus.pending
-                        ? () async {
-                            await askResult(context, widget.store, x);
-                            if (mounted) setState(() {});
-                          }
-                        : null,
+                    onTap: () => _open(x),
                   ),
               ],
             ),
           ),
+      ],
+    );
+  }
+}
+
+/// One transfer: correct its result, send it again, or delete it from the log.
+class _TxSheet extends StatefulWidget {
+  const _TxSheet({required this.store, required this.tx});
+  final Store store;
+  final Tx tx;
+  @override
+  State<_TxSheet> createState() => _TxSheetState();
+}
+
+class _TxSheetState extends State<_TxSheet> {
+  bool _sure = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tones;
+    final tx = widget.tx;
+    final d = tx.date;
+    final time = '${d.hour}:${'${d.minute}'.padLeft(2, '0')}';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('${money(tx.amount)} إلى ${tx.name}', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 4),
+        Text(
+          '\u2066${tx.merchant ? tx.number : spacedNumber(tx.number)}\u2069، من ${walletNames[tx.wallet]}'
+          '\n${d.day} ${monthNames[d.month - 1]} ${d.year}، الساعة \u2066$time\u2069',
+          style: TextStyle(color: t.muted, fontSize: 13),
+        ),
+        const SizedBox(height: 14),
+        SegmentedButton<TxStatus>(
+          showSelectedIcon: false,
+          segments: const [
+            ButtonSegment(value: TxStatus.done, label: Text('تمّت')),
+            ButtonSegment(value: TxStatus.failed, label: Text('ما تمّت')),
+            ButtonSegment(value: TxStatus.pending, label: Text('مش متأكد')),
+          ],
+          selected: {tx.status},
+          onSelectionChanged: (s) {
+            setState(() => tx.status = s.first);
+            widget.store.commit();
+          },
+        ),
+        BigButton('حوّل كمان مرة', onPressed: () => Navigator.pop(context, true)),
+        BigButton(
+          _sure ? 'اكبس كمان مرة للحذف' : 'احذفها من السجل',
+          quiet: true,
+          onPressed: () {
+            if (!_sure) return setState(() => _sure = true);
+            widget.store.txs.remove(tx);
+            widget.store.commit();
+            Navigator.pop(context);
+          },
+        ),
       ],
     );
   }

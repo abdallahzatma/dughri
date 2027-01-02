@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core.dart';
+import 'phone.dart';
 
 /// Everything the app remembers. It stays on the phone, and holds no PIN.
 class Store extends ChangeNotifier {
@@ -13,7 +14,7 @@ class Store extends ChangeNotifier {
   static const _key = 'dughri.v1';
 
   /// Raise this whenever [defaultCodes] changes, so old installs pick the change up.
-  static const _codesRev = 2;
+  static const _codesRev = 3;
   final SharedPreferences _prefs;
 
   String wallet = 'bop';
@@ -36,10 +37,12 @@ class Store extends ChangeNotifier {
       myNumber = j['myNumber'] ?? '';
       for (final w in walletIds) {
         sims[w] = j['sims']?[w] ?? 0;
+      }
+      for (final w in codeNames.keys) {
         if (j['codes']?[w] != null) {
           final saved = CodeConfig.fromJson(j['codes'][w]);
           // Codes the app itself supplied follow its newer defaults; codes the user typed stay.
-          final supplied = saved.source == CodeSource.news || saved.source == CodeSource.official;
+          final supplied = saved.source != CodeSource.user;
           if (j['codesRev'] == _codesRev || !supplied) codes[w] = saved;
         }
       }
@@ -71,5 +74,19 @@ class Store extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Read from the phone each time the app opens, and never saved. Null until the user allows it.
+  List<Contact>? contacts;
+
+  /// Returns false if reading names is not allowed.
+  Future<bool> loadContacts({bool ask = false}) async {
+    contacts = await Phone.contacts(ask: ask);
+    notifyListeners();
+    return contacts != null;
+  }
+
   Person? personByNumber(String number) => people.where((p) => p.number == number).firstOrNull;
+
+  /// The saved name, or else the name on the phone.
+  String? nameOf(String number) =>
+      personByNumber(number)?.name ?? contacts?.where((c) => c.number == number).firstOrNull?.name;
 }

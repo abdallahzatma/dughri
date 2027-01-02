@@ -6,8 +6,23 @@ void main() {
     expect(cleanNumber('+970 59-000-0001'), '0590000001');
     expect(cleanNumber('٠٥٩٠٠٠٠٠٠١'), '0590000001');
     expect(cleanNumber('00972560000003'), '0560000003');
+    for (final raw in ['970590000001', '590000001', '+9700590000001']) {
+      expect(cleanNumber(raw), '0590000001');
+    }
     expect(isMobile('0590000001'), isTrue);
     expect(isMobile('059000000'), isFalse);
+  });
+
+  test('phone names keep local mobile numbers, each once', () {
+    final list = mobileContacts([
+      (name: ' أحمد ', number: '+970 59-000-0001'),
+      (name: 'أحمد شغل', number: '0590000001'),
+      (name: 'أرضي', number: '082800000'),
+      (name: '', number: '0560000003'),
+    ]);
+    expect(list, [(name: 'أحمد', number: '0590000001'), (name: '056 000 0003', number: '0560000003')]);
+    expect(foldName('أحمد'), foldName('احمد'));
+    expect(foldName('فاطِمة'), foldName('فاطمه'));
   });
 
   test('a pasted message gives the number and the shekel amount', () {

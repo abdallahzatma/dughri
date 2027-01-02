@@ -2,6 +2,18 @@
 
 const walletIds = ['jawwal', 'palpay', 'bop'];
 const walletNames = {'jawwal': 'جوال باي', 'palpay': 'بال باي', 'bop': 'بنك فلسطين'};
+
+/// Wallets that can also pay a merchant, and the id of the code used for it. It is kept
+/// apart from the friend code, so a merchant ID can never end up in a friend transfer.
+const merchantCodeIds = {'jawwal': 'jawwal_merchant', 'palpay': 'palpay_merchant'};
+const codeNames = {
+  'jawwal': 'جوال باي لصديق',
+  'jawwal_merchant': 'جوال باي لتاجر',
+  'palpay': 'بال باي لصديق',
+  'palpay_merchant': 'بال باي لتاجر',
+  'bop': 'بنك فلسطين',
+};
+
 const monthNames = [
   'كانون الثاني',
   'شباط',
@@ -17,7 +29,8 @@ const monthNames = [
   'كانون الأول',
 ];
 
-enum CodeSource { official, news, user, none }
+/// [reported] means passed on by people, with no page that publishes it.
+enum CodeSource { official, news, reported, user, none }
 
 /// A wallet's USSD entry code. It may hold {number} and {amount} placeholders
 /// if the user knows a direct format. The wallet PIN is never part of it.
@@ -35,8 +48,11 @@ class CodeConfig {
 const defaultCodes = {
   // jawwalpay.ps/item-1742116514 (short number service). Jawwal SIMs only.
   'jawwal': CodeConfig('*110#', CodeSource.official, true),
-  // No published code found.
-  'palpay': CodeConfig('', CodeSource.none, false),
+  'jawwal_merchant': CodeConfig('*110#', CodeSource.official, true),
+  // felesteen.news/post/180446 (9 May 2026). Not confirmed on an official page.
+  'palpay': CodeConfig('*370*1*1*{number}*{amount}#', CodeSource.news, false),
+  // Supplied by the project owner (1 Jan 2027). No official page or news report found.
+  'palpay_merchant': CodeConfig('*370*2*{number}*{amount}#', CodeSource.reported, false),
   // bankofpalestine.com, retail > electronic services > USSD.
   'bop': CodeConfig('*267#', CodeSource.official, true),
 };
@@ -45,10 +61,18 @@ const defaultCodes = {
 /// so it stays marked even when the user types it in.
 const jawwalPayOoredoo = CodeConfig('*268#', CodeSource.news, false);
 
-/// Official "transfer to a friend" steps from the Jawwal Pay short number page.
+/// Official steps from the Jawwal Pay short number page. The option numbers (1 and 2)
+/// were read from the live menu on a phone, 1 Jan 2027.
+const jawwalMerchantSteps = [
+  'أول مرة بس: أدخل رمز التحقق اللي بيوصلك (صالح ٢٠ دقيقة) ورمزك السري لتفعيل الخدمة',
+  'اختر 2، الدفع لتاجر',
+  'أدخل رقم التاجر',
+  'أدخل المبلغ',
+  'أدخل رمزك السري بشاشة الشبكة، والدفعة بتتنفذ مباشرة',
+];
 const jawwalSteps = [
   'أول مرة بس: أدخل رمز التحقق اللي بيوصلك (صالح ٢٠ دقيقة) ورمزك السري لتفعيل الخدمة',
-  'اختر التحويل لصديق',
+  'اختر 1، التحويل لصديق',
   'أدخل رقم محفظة الصديق',
   'أدخل المبلغ',
   'أدخل رمزك السري بشاشة الشبكة، والحوالة بتتنفذ مباشرة',
@@ -85,10 +109,39 @@ String latinDigits(String s) {
   return out.toString();
 }
 
-String cleanNumber(String raw) =>
-    latinDigits(raw).replaceAll(RegExp(r'[^\d+]'), '').replaceFirst(RegExp(r'^(\+|00)(970|972)'), '0');
+/// Turns the ways a local mobile number is written (+970 59…, 97259…, 59…) into 059…
+String cleanNumber(String raw) {
+  final s = latinDigits(raw).replaceAll(RegExp(r'[^\d+]'), '');
+  final mobile = RegExp(r'^(?:(?:\+|00)?97[02]0?)?(5[69]\d{7})$').firstMatch(s);
+  return mobile != null ? '0${mobile.group(1)}' : s.replaceFirst(RegExp(r'^(\+|00)(970|972)'), '0');
+}
 
 bool isMobile(String n) => RegExp(r'^05[69]\d{7}$').hasMatch(n);
+
+/// A merchant ID. Its official length is not published, so only its shape is checked.
+String cleanMerchant(String raw) => latinDigits(raw).replaceAll(RegExp(r'[\s\-]'), '');
+bool isMerchant(String n) => RegExp(r'^\d{3,12}$').hasMatch(n);
+
+/// A name and number read from the phone. Stored only if the user saves it or transfers to it.
+typedef Contact = ({String name, String number});
+
+/// Keeps Palestinian mobile numbers only, each number once, in the phone's own order.
+List<Contact> mobileContacts(Iterable<Contact> raw) {
+  final seen = <String>{};
+  return [
+    for (final c in raw)
+      if (cleanNumber(c.number) case final n when isMobile(n) && seen.add(n))
+        (name: c.name.trim().isEmpty ? spacedNumber(n) : c.name.trim(), number: n),
+  ];
+}
+
+/// Makes search forgiving: احمد finds أحمد, and case does not matter.
+String foldName(String s) => s
+    .toLowerCase()
+    .replaceAll(RegExp('[\u064B-\u0652\u0640]'), '')
+    .replaceAll(RegExp('[أإآ]'), 'ا')
+    .replaceAll('ى', 'ي')
+    .replaceAll('ة', 'ه');
 
 String spacedNumber(String n) => n.length == 10 ? '${n.substring(0, 3)} ${n.substring(3, 6)} ${n.substring(6)}' : n;
 
@@ -119,8 +172,8 @@ bool isValidTemplate(String template) {
 }
 
 /// Returns the string to dial, or null if it cannot be built safely.
-String? buildDial(String template, String number, double amount) {
-  if (!isValidTemplate(template) || !isMobile(number)) return null;
+String? buildDial(String template, String number, double amount, {bool merchant = false}) {
+  if (!isValidTemplate(template) || !(merchant ? isMerchant(number) : isMobile(number))) return null;
   // USSD cannot carry a decimal point.
   if (template.contains('{amount}') && amount != amount.roundToDouble()) return null;
   return template.replaceAll('{number}', number).replaceAll('{amount}', plainAmount(amount));
@@ -167,6 +220,7 @@ class Tx {
     required this.wallet,
     required this.amount,
     this.status = TxStatus.pending,
+    this.merchant = false,
   });
 
   /// Creation time in milliseconds, also the identity.
@@ -174,6 +228,9 @@ class Tx {
   final String number, name, wallet;
   final double amount;
   TxStatus status;
+
+  /// True if [number] is a merchant ID, not a phone number.
+  final bool merchant;
   DateTime get date => DateTime.fromMillisecondsSinceEpoch(id);
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -182,6 +239,7 @@ class Tx {
     'wallet': wallet,
     'amount': amount,
     'status': status.name,
+    if (merchant) 'merchant': true,
   };
   static Tx fromJson(Map<String, dynamic> j) => Tx(
     id: j['id'],
@@ -190,6 +248,7 @@ class Tx {
     wallet: j['wallet'],
     amount: (j['amount'] as num).toDouble(),
     status: TxStatus.values.byName(j['status']),
+    merchant: j['merchant'] ?? false,
   );
 }
 
