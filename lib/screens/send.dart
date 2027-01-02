@@ -83,7 +83,7 @@ class _SendScreenState extends State<SendScreen> with SingleTickerProviderStateM
     if (code == null) return _say('كودك ما بيقبل كسور. اكتب مبلغ صحيح.');
     if (!mounted) return;
 
-    var name = store.personByNumber(number)?.name ?? spacedNumber(number);
+    var name = store.nameOf(number) ?? spacedNumber(number);
     if (merchant) name = 'تاجر $number';
     final go = await showPanelSheet<bool>(
       context,
@@ -241,7 +241,7 @@ class _SendScreenState extends State<SendScreen> with SingleTickerProviderStateM
                                 ValueListenableBuilder(
                                   valueListenable: widget.number,
                                   builder: (c, v, _) => Text(
-                                    store.personByNumber(cleanNumber(v.text))?.name ?? '',
+                                    store.nameOf(cleanNumber(v.text)) ?? '',
                                     style: TextStyle(color: t.ok, fontWeight: FontWeight.w700, fontSize: 13),
                                   ),
                                 ),

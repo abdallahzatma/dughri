@@ -1,6 +1,7 @@
 # دُغري (Dughri)
 
 Android helper that opens a Palestinian wallet's USSD menu with the number and amount kept in view.
+Reads names from the phone's contacts if allowed (read only; a name is stored only when you save it or transfer to it).
 Arabic, right to left, light and dark. No account, no internet permission, never asks for or stores the wallet PIN.
 
 ## USSD codes (checked 1 Jan 2027)
@@ -28,5 +29,5 @@ builds it, so installing a newer build means removing the old one first. For tes
 
 ## Not yet verified
 
-Dialing, SIM choice and the reminder notification compile, but have not been run on a phone.
+Dialing, SIM choice, reading contacts and the reminder notification compile, but have not been run on a phone.
 Font: Alexandria, SIL Open Font License (assets/fonts/OFL.txt).

@@ -8,13 +8,24 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   final calls = <MethodCall>[];
+  var allowContacts = false;
 
   Future<Store> open(WidgetTester tester) async {
     calls.clear();
+    allowContacts = false;
     SharedPreferences.setMockInitialValues({});
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('ps.dughri/phone'), (
       call,
     ) async {
+      if (call.method == 'contacts') {
+        return allowContacts
+            ? [
+                {'name': 'أحمد', 'number': '+970 59-000-0001'},
+                {'name': 'سارة', 'number': '0560000002'},
+                {'name': 'أرضي', 'number': '082800000'},
+              ]
+            : null;
+      }
       calls.add(call);
       return call.method == 'dial' ? 'called' : null;
     });
@@ -55,6 +66,55 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.txs.single.status, TxStatus.done);
     expect(calls.last.method, 'clear');
+  });
+
+  testWidgets('phone names show after permission, fill the transfer, and are never saved', (tester) async {
+    final store = await open(tester);
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('المستفيدين')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('اقرأ الأسماء من التلفون'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('مش مسموح'), findsOneWidget);
+    await tester.tap(find.text('افتح إعدادات التلفون'));
+    expect(calls.single.method, 'appSettings');
+
+    allowContacts = true;
+    await tester.tap(find.text('اقرأ الأسماء من التلفون'));
+    await tester.pumpAndSettle();
+    expect(find.text('سارة'), findsOneWidget);
+    expect(find.text('أرضي'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'احمد');
+    await tester.pumpAndSettle();
+    expect(find.text('سارة'), findsNothing);
+
+    final wallet = store.wallet;
+    await tester.tap(find.text('أحمد'));
+    await tester.pumpAndSettle();
+    expect(find.text('059 000 0001'), findsOneWidget);
+    expect(find.text('أحمد'), findsOneWidget); // named on the transfer screen
+    expect(store.wallet, wallet);
+
+    store.commit();
+    expect(store.people, isEmpty);
+    expect((await SharedPreferences.getInstance()).getString('dughri.v1'), isNot(contains('أحمد')));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a phone name can be saved with its wallet', (tester) async {
+    final store = await open(tester);
+    allowContacts = true;
+    await store.loadContacts();
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('المستفيدين')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('احفظه بالمستفيدين').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('جوال باي'));
+    await tester.tap(find.text('احفظ'));
+    await tester.pumpAndSettle();
+    expect((store.people.single.name, store.people.single.wallet), ('أحمد', 'jawwal'));
+    expect(find.text('أحمد'), findsOneWidget); // not listed twice
   });
 
   testWidgets('every tab builds', (tester) async {
